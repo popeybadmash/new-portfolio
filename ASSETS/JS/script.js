@@ -892,3 +892,79 @@ gsap.set(".controls button", { z: 200 });
 
 
 })();
+
+
+/* ---------- Dot grid that reacts to the mouse ---------- */
+(() => {
+    const canvas = document.getElementById("dotGrid");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+
+    const SPACING = 44;                  // distance between dots (px)
+    const RADIUS  = 130;                 // how far the mouse pushes dots (px)
+    const PUSH    = 30;                  // max push distance (px)
+    const DOT     = 1.1;                 // dot radius (px)
+    const EASE    = 0.14;                // lower = floatier, higher = snappier
+    const COLOR   = "rgba(0,0,0,0.28)";
+
+    const mouse = { x: -9999, y: -9999 };
+    let w, h, dots = [], running = false, idleSince = 0;
+
+    function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        w = innerWidth; h = innerHeight;
+        canvas.width = w * dpr; canvas.height = h * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const cols = Math.ceil(w / SPACING) + 1, rows = Math.ceil(h / SPACING) + 1;
+        const offX = (w - (cols - 1) * SPACING) / 2, offY = (h - (rows - 1) * SPACING) / 2;
+        dots = [];
+        for (let r = 0; r < rows; r++)
+            for (let c = 0; c < cols; c++)
+                dots.push({ x: offX + c * SPACING, y: offY + r * SPACING, ox: 0, oy: 0 });
+        draw();
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = COLOR;
+        ctx.beginPath();
+        for (const d of dots) {
+            ctx.moveTo(d.x + d.ox + DOT, d.y + d.oy);
+            ctx.arc(d.x + d.ox, d.y + d.oy, DOT, 0, Math.PI * 2);
+        }
+        ctx.fill();
+    }
+
+    function tick() {
+        let moving = false;
+        for (const d of dots) {
+            const dx = d.x - mouse.x, dy = d.y - mouse.y, dist = Math.hypot(dx, dy);
+            let tx = 0, ty = 0;
+            if (dist < RADIUS && dist > 0.01) {
+                const f = Math.pow(1 - dist / RADIUS, 2) * PUSH;   // strongest near the cursor
+                tx = (dx / dist) * f; ty = (dy / dist) * f;        // push away from it
+            }
+            d.ox += (tx - d.ox) * EASE;
+            d.oy += (ty - d.oy) * EASE;
+            if (Math.abs(d.ox) > 0.02 || Math.abs(d.oy) > 0.02) moving = true;
+        }
+        draw();
+        // stop the loop when everything has settled (saves battery)
+        if (!moving && performance.now() - idleSince > 300) { running = false; return; }
+        requestAnimationFrame(tick);
+    }
+
+    function wake() {
+        idleSince = performance.now();
+        if (!running) { running = true; requestAnimationFrame(tick); }
+    }
+
+    addEventListener("resize", resize);
+    resize();
+
+    if (reduce) return;                  // reduced motion: static dots only
+
+    addEventListener("pointermove", e => { mouse.x = e.clientX; mouse.y = e.clientY; wake(); });
+    document.documentElement.addEventListener("pointerleave", () => { mouse.x = mouse.y = -9999; wake(); });
+})();
