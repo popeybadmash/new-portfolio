@@ -442,6 +442,7 @@ img.mobile-sc {
 section.about-main-content {
     overflow-x: hidden;
     overflow-y: hidden;
+    padding-bottom: 50px;
 }
 
 .oragnization-logo {
